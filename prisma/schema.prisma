@@ -1,0 +1,125 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Shop {
+  id      String    @id @default(uuid())
+  demo    Boolean   @default(false)
+  expires DateTime?
+  users   User[]
+  devices Device[]
+  parts   Part[]
+}
+
+model User {
+  id       String    @id @default(uuid())
+  shopId   String
+  shop     Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name     String    @unique
+  password String?
+  role     String    @default("TECH")
+  sessions Session[]
+}
+
+model Session {
+  token   String   @id
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires DateTime
+}
+
+model Device {
+  id           String    @id @default(uuid())
+  shopId       String
+  shop         Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  label        String
+  model        String
+  paired       String?   @unique
+  code         String?   @unique
+  until        DateTime?
+  lastSeen     DateTime?
+  capabilities Json?
+  created      DateTime  @default(now())
+  repairs      Repair[]
+  jobs         Job[]
+
+  @@unique([shopId, label])
+}
+
+model Repair {
+  id           String    @id @default(uuid())
+  deviceId     String
+  device       Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  issue        String
+  stage        String    @default("INTAKE")
+  version      Int       @default(0)
+  required     String[]
+  validationAt DateTime?
+  created      DateTime  @default(now())
+  updated      DateTime  @updatedAt
+  events       Event[]
+  jobs         Job[]
+
+  @@index([deviceId, stage])
+}
+
+model Event {
+  id       String   @id @default(uuid())
+  repairId String
+  repair   Repair   @relation(fields: [repairId], references: [id], onDelete: Cascade)
+  actor    String
+  detail   String
+  created  DateTime @default(now())
+}
+
+model Part {
+  id        String     @id @default(uuid())
+  shopId    String
+  shop      Shop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  sku       String
+  label     String
+  stock     Int
+  cost      Int
+  movements Movement[]
+
+  @@unique([shopId, sku])
+}
+
+model Movement {
+  id      String   @id @default(uuid())
+  partId  String
+  part    Part     @relation(fields: [partId], references: [id], onDelete: Cascade)
+  delta   Int
+  detail  String
+  actor   String
+  created DateTime @default(now())
+}
+
+model Job {
+  id       String    @id @default(uuid())
+  deviceId String
+  device   Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  repairId String?
+  repair   Repair?   @relation(fields: [repairId], references: [id], onDelete: Cascade)
+  kind     String
+  duration Int
+  status   String    @default("QUEUED")
+  actor    String
+  attempt  Int       @default(0)
+  lease    String?
+  deadline DateTime?
+  created  DateTime  @default(now())
+  started  DateTime?
+  ended    DateTime?
+  result   Json?
+  samples  Json      @default("[]")
+
+  @@index([deviceId, created])
+  @@index([status, deadline])
+}
