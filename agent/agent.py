@@ -7,10 +7,10 @@ import multiprocessing
 import os
 import threading
 import time
-from urllib.parse import urlsplit
-from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
-from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
 import hardware as hw
 
 
@@ -20,7 +20,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class Client:
-    def __init__(self, base, token=""):
+    def __init__(self, base, token="", simulator=False):
         self.base = base.rstrip("/")
         parsed = urlsplit(self.base)
         if (
@@ -31,6 +31,7 @@ class Client:
             or parsed.path
             or (
                 parsed.scheme != "https"
+                and not (simulator and self.base == "http://web:8080")
                 and not (
                     parsed.scheme == "http"
                     and parsed.hostname in ("127.0.0.1", "localhost", "::1")
@@ -123,7 +124,12 @@ def execute(client, job, simulate_mode=False):
     thread.start()
     started = last = time.monotonic()
     while thread.is_alive():
-        thread.join(1.5)
+        try:
+            thread.join(1.5)
+        except KeyboardInterrupt:
+            stop.set()
+            thread.join()
+            raise
         if time.monotonic() - last > 14 or time.monotonic() - started > 210:
             stop.set()
         try:
@@ -166,7 +172,7 @@ def main():
     if args.inventory:
         print(json.dumps(hw.inventory(), indent=2))
         return
-    client = Client(args.server)
+    client = Client(args.server, simulator=args.simulate)
     if args.simulate:
         client.token = os.environ["SIM_KEY"]
     else:

@@ -8,10 +8,10 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import time
-import threading
-import queue
 from pathlib import Path
+
 import psutil
 
 KINDS = ("INVENTORY", "DEVICES", "SMART", "CPU", "MEMORY", "SENSORS", "GPU", "SELFTEST")
@@ -49,7 +49,7 @@ def tool(args, timeout=12):
     )
 
 
-def powershell(command):
+def powershell(command, timeout=25):
     if os.name != "nt":
         raise Unsupported("Requires Windows CIM")
     exe = (
@@ -64,7 +64,7 @@ def powershell(command):
         + command
         + " } | ConvertTo-Json -Compress -Depth 4"
     )
-    p = tool([str(exe), "-NoProfile", "-NonInteractive", "-Command", script], 25)
+    p = tool([str(exe), "-NoProfile", "-NonInteractive", "-Command", script], timeout)
     if p.returncode:
         raise Unsupported("Provider unavailable or access denied")
     return json.loads(p.stdout.strip() or "null")
@@ -109,6 +109,16 @@ def inventory():
                             f[f"{label} {i} · {k}"] = v
             except (Unsupported, subprocess.TimeoutExpired):
                 f[label] = "Unavailable"
+        try:
+            history = powershell(
+                "Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-MemoryDiagnostics-Results'} -MaxEvents 1 | Select-Object Id,LevelDisplayName,@{n='Recorded';e={$_.TimeCreated.ToString('o')}}"
+            )
+            if history:
+                f["Last Windows memory event"] = (
+                    f"{history['Recorded']} · {history['LevelDisplayName']} · Event {history['Id']}"
+                )
+        except (Unsupported, subprocess.TimeoutExpired):
+            pass
     else:
         f["System volume GiB"] = round(psutil.disk_usage("/").total / 2**30, 1)
     return report(
@@ -236,15 +246,14 @@ def sensors():
     if os.name != "nt":
         return {
             f"{name} · {s.label or i} °C": s.current
-            for name, items in getattr(
-                psutil, "sensors_temperatures", lambda: {}
-            )().items()
+            for name, items in getattr(psutil, "sensors_temperatures", dict)().items()
             for i, s in enumerate(items)
             if math.isfinite(s.current)
         }
     data = rows(
         powershell(
-            r"Get-CimInstance -Namespace root\LibreHardwareMonitor -ClassName Sensor | Where-Object SensorType -in Temperature,Fan,Power,Clock,Load | Select-Object Name,Value,SensorType,Identifier"
+            r"Get-CimInstance -Namespace root\LibreHardwareMonitor -ClassName Sensor | Where-Object SensorType -in Temperature,Fan,Power,Clock,Load | Select-Object Name,Value,SensorType,Identifier",
+            timeout=4,
         )
     )
     units = {
@@ -259,7 +268,7 @@ def sensors():
             d["Value"], 2
         )
         for d in data
-        if d.get("Value") is not None
+        if d.get("Value") is not None and math.isfinite(d["Value"])
     }
 
 
@@ -310,29 +319,28 @@ def load_worker(end, halt, output):
 
 
 def approve(kind, stop):
-    q = queue.Queue()
+    # Never leave a blocking reader behind after a timeout or cancellation.
+    if os.name != "nt" or not sys.stdin.isatty():
+        raise Stopped()
+    import msvcrt
 
-    def ask():
-        try:
-            q.put(
-                input(
-                    f"\nLocal approval for {kind}. Save work and check cooling. Type RUN within 40s to approve: "
-                )
-            )
-        except EOFError:
-            q.put("")
-
-    t = threading.Thread(target=ask, daemon=True)
-    t.start()
-    for _ in range(80):
-        if stop.is_set():
-            break
-        try:
-            if q.get(timeout=0.5) == "RUN":
+    while msvcrt.kbhit():
+        msvcrt.getwch()
+    print(
+        f"Approve {kind} locally? Save work, check cooling, then type RUN within 40 s. Escape declines.",
+        flush=True,
+    )
+    entered = ""
+    for _ in range(400):
+        if stop.wait(0.1):
+            raise Stopped()
+        if msvcrt.kbhit():
+            key = msvcrt.getwch()
+            if key == "\x1b":
+                raise Stopped()
+            entered = (entered + key)[-3:]
+            if entered == "RUN":
                 return
-            break
-        except queue.Empty:
-            continue
     raise Stopped()
 
 
