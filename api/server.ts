@@ -23,7 +23,36 @@ import { agentRoutes, housekeeping } from "./worker";
 import { assert, jobView, lockCase } from "./util";
 import path from "node:path";
 
+const demoOnly = process.env.DEMO_ONLY === "true";
 export const app = express();
+if (demoOnly) {
+  app.enable("case sensitive routing");
+  if (process.env.RENDER === "true") app.set("trust proxy", 1);
+  app.use(
+    "/api",
+    rateLimit({
+      limit: 240,
+      windowMs: 60000,
+      handler: (_, r) =>
+        r.status(429).json({ error: "Wait a minute before retrying." }),
+    }),
+  );
+  app.use("/api/agent", (req, res, next) => {
+    if (
+      !process.env.SIM_KEY ||
+      req.headers.authorization !== "Bearer " + process.env.SIM_KEY ||
+      req.path.toLowerCase().startsWith("/pair")
+    )
+      return res.status(403).json({ error: "Simulation only" });
+    next();
+  });
+  app.post(
+    ["/api/login", "/api/password", "/api/users", "/api/devices/:id/access"],
+    (_, r) => {
+      r.status(403).json({ error: "Simulation only" });
+    },
+  );
+}
 app.use(
   helmet({
     strictTransportSecurity:
@@ -85,6 +114,12 @@ app.post("/api/login", authLimit, async (req, res) => {
 });
 app.post("/api/demo", authLimit, async (_, res) => {
   assert(process.env.SIM_KEY, "Demo disabled", 403);
+  if (demoOnly)
+    assert(
+      (await db.shop.count({ where: { demo: true } })) < 40,
+      "Demo at capacity. Try again later.",
+      429,
+    );
   await startSession(res, (await demo()).id);
 });
 app.use("/api/agent", agentRoutes);
@@ -106,6 +141,7 @@ app.use("/api", async (req, res, next) => {
     include: { user: true },
   });
   assert(session && session.expires > new Date(), "Sign in to continue", 401);
+  if (demoOnly) assert(session.user.role === "DEMO", "Simulation only", 403);
   res.locals = { ...session.user, token };
   next();
 });
@@ -502,7 +538,15 @@ app.use((e: any, _q: Request, r: Response, _n: NextFunction) => {
             : "Request failed"),
   });
 });
-await bootstrap();
+if (demoOnly) {
+  if (
+    !process.env.SIM_KEY ||
+    process.env.SIM_KEY.length < 32 ||
+    !process.env.DATABASE_URL ||
+    (await db.shop.findFirst({ where: { demo: false } }))
+  )
+    throw Error("Demo requires a dedicated database and worker key");
+} else await bootstrap();
 const timer = setInterval(
   () => housekeeping().catch((e) => console.error(e.code || e.name)),
   5000,

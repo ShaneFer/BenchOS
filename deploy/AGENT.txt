@@ -1,0 +1,15 @@
+BenchOS Windows agent
+
+The public simulator cannot pair a real PC. Start your own BenchOS server first.
+Open PowerShell in the extracted folder. Preview inventory without uploading it:
+.\BenchOS-Agent.exe --inventory
+
+In your self-hosted administrator account choose Add device > Get pairing code.
+On the same PC as the server:
+.\BenchOS-Agent.exe --server http://127.0.0.1:8080 --pair
+
+Use port 8081 instead for the native Windows setup, or use your own trusted
+HTTPS server address on a different machine. Do not pair with an unknown host.
+Keep the console open to receive approved requests. Ctrl+C stops the agent.
+Revoke pairing on the device page when done. Hardware utilities are separate.
+This build is unsigned. Review the release source before running.

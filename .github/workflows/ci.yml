@@ -40,7 +40,31 @@ jobs:
         run: |
           $data = & .\build\windows\BenchOS-Agent.exe --inventory | ConvertFrom-Json
           if (!$data.fields.Memory) { throw "Inventory unavailable" }
+      - name: Include checksum and agent instructions
+        shell: pwsh
+        run: |
+          $file = "build/windows/BenchOS-Agent.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $file).Hash
+          "$hash  BenchOS-Agent.exe" | Set-Content build/windows/SHA256SUMS.txt -Encoding ascii
+          Copy-Item deploy/AGENT.txt build/windows/AGENT.txt
       - uses: actions/upload-artifact@v4
         with:
           name: BenchOS-Windows
-          path: build/windows/BenchOS-Agent.exe
+          path: build/windows/
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test the public image against a disposable database
+        run: |
+          docker build -f Dockerfile.demo -t benchos-demo .
+          docker network create testnet
+          dbpass=$(openssl rand -hex 24)
+          docker run -d --network testnet --name db -e POSTGRES_PASSWORD="$dbpass" postgres:17-bookworm
+          timeout 80 bash -c 'until docker exec db pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done'
+          docker run -d --network testnet --name demo -p 127.0.0.1:10000:10000 -e DATABASE_URL="postgresql://postgres:$dbpass@db:5432/postgres" benchos-demo
+          curl --retry 15 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:10000/api/health
+          node deploy/check.mjs

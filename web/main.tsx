@@ -256,25 +256,37 @@ function App() {
           </div>
         </section>
         <form onSubmit={submit((d) => act("login", d, "Overview"))}>
-          <h1>Sign in</h1>
-          <p>Use your technician account.</p>
-          <label>
-            Username
-            <input name="name" autoComplete="username" required />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          <button className="primary" disabled={busy}>
-            Sign in <ArrowRight />
-          </button>
-          <hr />
+          {import.meta.env.VITE_DEMO_ONLY === "true" ? (
+            <>
+              <h1>Try BenchOS</h1>
+              <p>
+                Investigate a simulated drive failure, retest the repair and
+                generate a report. Use fictional data only.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1>Sign in</h1>
+              <p>Use your technician account.</p>
+              <label>
+                Username
+                <input name="name" autoComplete="username" required />
+              </label>
+              <label>
+                Password
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                Sign in <ArrowRight />
+              </button>
+              <hr />
+            </>
+          )}
           <button
             type="button"
             disabled={busy}
