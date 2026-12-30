@@ -3,7 +3,10 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 export const db = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+  adapter: new PrismaPg({
+    connectionString: process.env.DATABASE_URL,
+    max: Number(process.env.DB_POOL_SIZE ?? 10),
+  }),
 });
 export const uid = () => randomBytes(32).toString("hex");
 export const digest = (value: string) =>

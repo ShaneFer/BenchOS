@@ -137,9 +137,19 @@ app.use("/api", async (req, res, next) => {
     req.headers.cookie?.match(/(?:^|; *)bench=([a-f0-9]+)/)?.[1] || "",
   );
   const session = await db.session.findUnique({
-    where: { token },
-    include: { user: true },
-  });
+  where: { token },
+  select: {
+    expires: true,
+    user: {
+      select: {
+        id: true,
+        shopId: true,
+        name: true,
+        role: true,
+      },
+    },
+  },
+});
   assert(session && session.expires > new Date(), "Sign in to continue", 401);
   if (demoOnly) assert(session.user.role === "DEMO", "Simulation only", 403);
   res.locals = { ...session.user, token };
@@ -200,10 +210,14 @@ app.get("/api/state", async (_, r) => {
       orderBy: { created: "desc" },
     }),
     db.repair.findMany({
-      where: { device: { shopId } },
-      include: { events: { orderBy: { created: "desc" } } },
+  where: { device: { shopId } },
+  include: {
+    events: {
       orderBy: { created: "desc" },
-    }),
+    },
+  },
+  orderBy: { created: "desc" },
+}),
     db.job.findMany({
       where: { device: { shopId } },
       omit: { lease: true, samples: true },
@@ -211,10 +225,15 @@ app.get("/api/state", async (_, r) => {
       take: 100,
     }),
     db.part.findMany({
-      where: { shopId },
-      include: { movements: { orderBy: { created: "desc" }, take: 20 } },
-      orderBy: { label: "asc" },
-    }),
+  where: { shopId },
+  include: {
+    movements: {
+      orderBy: { created: "desc" },
+      take: 20,
+    },
+  },
+  orderBy: { label: "asc" },
+}),
   ]);
   const summaries = jobs.map((j) => ({
     ...j,
