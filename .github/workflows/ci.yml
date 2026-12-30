@@ -63,8 +63,31 @@ jobs:
           docker build -f Dockerfile.demo -t benchos-demo .
           docker network create testnet
           dbpass=$(openssl rand -hex 24)
+          echo "::add-mask::$dbpass"
           docker run -d --network testnet --name db -e POSTGRES_PASSWORD="$dbpass" postgres:17-bookworm
           timeout 80 bash -c 'until docker exec db pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done'
           docker run -d --network testnet --name demo -p 127.0.0.1:10000:10000 -e DATABASE_URL="postgresql://postgres:$dbpass@db:5432/postgres" benchos-demo
-          curl --retry 15 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:10000/api/health
+          ready=false
+          for attempt in {1..45}; do
+            if curl --silent --show-error --fail --max-time 3 http://127.0.0.1:10000/api/health; then
+              ready=true
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' demo)" != "true" ]; then
+              echo "Demo container exited during startup"
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            echo "::error::BenchOS did not become ready"
+            exit 1
+          fi
           node deploy/check.mjs
+      - name: Diagnose failed demo startup or checks
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs --tail 100 demo 2>&1 || true
+          docker logs --tail 30 db 2>&1 || true
+
