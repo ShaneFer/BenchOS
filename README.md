@@ -1,6 +1,15 @@
 # BenchOS
+[Live Demo](https://benchos.onrender.com) ·
+[Windows Download](https://github.com/ShaneFer/BenchOS/releases) ·
+[Architecture](docs/architecture.md)
 
-A small-shop hardware diagnostics and repair console. A Windows agent polls for predefined checks. The web app stores each run, tracks parts and work performed, and requires fresh passing results before a technician closes a case.
+Try BenchOS directly in your browser with an isolated,
+simulated repair environment. No installation or account required.
+
+Note: Live Demo is hosted on Render's free tier. Initial startup may take up to a minute following inactivity. Each visitor receives an isolated two-hour demo workspace with simulated hardware.
+
+The hosted demo uses simulated hardware. Self-host BenchOS
+and install the Windows agent to perform real diagnostics.
 
 ![BenchOS dashboard with simulated hardware](docs/dashboard.png)
 
