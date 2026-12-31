@@ -1,0 +1,62 @@
+name: BenchOS benchmarks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: benchos_bench
+          POSTGRES_PASSWORD: disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d benchos_bench"
+          --health-interval 3s --health-timeout 5s --health-retries 15
+    env:
+      DATABASE_URL: postgresql://postgres:disposable@127.0.0.1:5432/benchos_bench
+      BIND: 127.0.0.1
+      PORT: 17891
+      DB_POOL_SIZE: 10
+      NO_PROXY: localhost,127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare disposable service
+        run: |
+          echo "ADMIN_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "SIM_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          npm ci
+          npm run generate
+          npm run build
+          npm run migrate
+          python -m pip install -r agent/requirements.txt pytest
+          python -m pytest -q tests/test_agent.py
+          mkdir -p benchmarks/results
+      - name: Compare dashboard strategies
+        run: node benchmarks/compare.mjs
+      - name: Verify jobs and recovery
+        run: |
+          node --import tsx api/server.ts &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:17891/api/health
+          python benchmarks/reliability.py
+          node benchmarks/report.mjs >> "$GITHUB_STEP_SUMMARY"
+          git rev-parse HEAD > benchmarks/results/commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchos-benchmarks
+          path: benchmarks/results/
+          if-no-files-found: error

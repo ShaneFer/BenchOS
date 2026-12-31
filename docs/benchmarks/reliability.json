@@ -1,0 +1,20 @@
+{
+  "jobs": 100,
+  "completedByKind": {
+    "SMART": 20,
+    "INVENTORY": 20,
+    "DEVICES": 20,
+    "CPU": 20,
+    "MEMORY": 20
+  },
+  "verifiedReplays": 100,
+  "recovered": 5,
+  "staleRejected": 5,
+  "reclaimSeconds": [
+    25.449,
+    25.514,
+    25.542,
+    25.565,
+    25.604
+  ]
+}

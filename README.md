@@ -1,7 +1,7 @@
 # BenchOS
 [Live Demo](https://benchos.onrender.com) ·
 [Windows Download](https://github.com/ShaneFer/BenchOS/releases) ·
-[Architecture](docs/architecture.md)
+[Architecture](docs/architecture.md) · [Benchmarks](docs/benchmarks.md)
 
 Try BenchOS directly in your browser with an isolated,
 simulated repair environment. No installation or account required.
