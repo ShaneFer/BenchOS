@@ -11,7 +11,27 @@ Note: Live Demo is hosted on Render's free tier. Initial startup may take up to 
 The hosted demo uses simulated hardware. Self-host BenchOS
 and install the Windows agent to perform real diagnostics.
 
-![BenchOS dashboard with simulated hardware](docs/dashboard.png)
+![BenchOS overview with CPU telemetry, four open repairs and a failed storage check on Studio PC](docs/dashboard.png)
+
+### Studio PC repair walkthrough
+
+In the [live demo](https://benchos.onrender.com), open **Studio PC** in the repair queue. The original 512 GB drive recorded 14 media errors. After the simulated replacement, a fresh storage check on the 1 TB drive reports zero.
+
+<details>
+<summary>Compare the failed and passing storage checks</summary>
+
+![BenchOS comparison showing the drive change from 512 GB to 1 TB and media errors dropping from 14 to 0](docs/comparison.png)
+
+</details>
+
+<details>
+<summary>View the completed service report</summary>
+
+The report keeps the original failure alongside the passing retest, so a technician can review the evidence behind the sign-off.
+
+![Completed Studio PC service report showing repair notes and diagnostic results](docs/report.png)
+
+</details>
 
 ## Start on Windows
 

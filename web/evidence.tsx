@@ -72,15 +72,15 @@ export function Metrics({ job }: { job?: Job }) {
             >
               <defs>
                 <linearGradient id="fill" x2="0" y2="1">
-                  <stop stopColor="#14b89c" stopOpacity=".2" />
-                  <stop offset="100%" stopColor="#14b89c" stopOpacity=".01" />
+                  <stop stopColor="var(--accent)" stopOpacity=".2" />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity=".01" />
                 </linearGradient>
               </defs>
               {[8, 40.5, 73, 105.5, 138].map((y) => (
                 <path
                   key={y}
                   d={`M0 ${y}H600`}
-                  stroke="#dfe7ea"
+                  stroke="var(--line)"
                   strokeDasharray="4,4"
                 />
               ))}
@@ -241,7 +241,10 @@ export function Report({
   const [details, include] = useState(false);
   return (
     <>
-      <h2>BenchOS / {device}</h2>
+      <h2 className="report-brand">
+        <img src="/benchos.svg" width="24" height="24" alt="" />
+        BenchOS / {device}
+      </h2>
       <p>
         {demo ? "SIMULATION · " : ""}#{short(c.id)} · {date(c.created)} ·{" "}
         {c.stage}

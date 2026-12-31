@@ -97,3 +97,38 @@ test("device intake, simulated scan, repair, part installation and stock balance
   ).toBeVisible();
   await browser.close();
 });
+
+test("repair ticket opens the demo by keyboard without submitting credentials", async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ["--no-sandbox"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 375, height: 812 },
+      reducedMotion: "reduce",
+    });
+    const posts: string[] = [];
+    p.on("request", (req) => {
+      if (req.method() === "POST") posts.push(new URL(req.url()).pathname);
+    });
+    await p.goto(process.env.BASE_URL || "http://127.0.0.1:8080");
+    const ticket = p.getByRole("button", {
+      name: "Open Studio PC demo repair ticket",
+    });
+    await expect(ticket).toBeVisible();
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+      375,
+    );
+    const original = await ticket.evaluate(
+      (el) => getComputedStyle(el).transform,
+    );
+    await p.getByRole("button", { name: "Explore demo" }).focus();
+    await expect(ticket).toHaveCSS("transform", original);
+    await ticket.press("Enter");
+    await expect(p.getByText("System telemetry")).toBeVisible();
+    expect(posts).toEqual(["/api/demo"]);
+  } finally {
+    await browser.close();
+  }
+});

@@ -69,9 +69,7 @@ const options = Object.entries(checks).map(([key, value]) => (
 function Brand() {
   return (
     <div className="brand">
-      <span>
-        <Activity size={23} strokeWidth={2.6} />
-      </span>
+      <img src="/benchos.svg" width="32" height="32" alt="" />
       BenchOS
     </div>
   );
@@ -234,74 +232,89 @@ function App() {
   );
   if (state === undefined)
     return <div className="loading">{alert || "Connecting to BenchOS…"}</div>;
-  if (!state)
+  if (!state) {
+    const demoOnly = import.meta.env.VITE_DEMO_ONLY === "true";
+    const explore = () => act("demo", {}, "Overview");
     return (
       <main className="signin">
-        <section>
-          <Brand />
-          <div className="intro">
-            <p className="eyebrow">DIAGNOSTICS & REPAIR</p>
-            <h1>
-              From first scan
-              <br />
-              to final sign-off.
-            </h1>
-            <p>
-              Inspect hardware, investigate faults and verify repairs from one
-              workbench.
-            </p>
+        <div className="signin-bar">
+          <div className="signin-width">
+            <Brand />
+            <span>Diagnostics &amp; repair</span>
           </div>
-          <div className="scope">
-            <Activity size={32} /> BENCHOS <span>/</span> SYSTEM CONSOLE
+        </div>
+        <div className="signin-width signin-body">
+          <div className="signin-copy">
+            {demoOnly ? (
+              <>
+                <h1>Workshop demo</h1>
+                <p>
+                  Investigate a storage fault and verify the repair on a
+                  simulated PC.
+                </p>
+              </>
+            ) : (
+              <form onSubmit={submit((d) => act("login", d, "Overview"))}>
+                <h1>Technician sign in</h1>
+                <label>
+                  Username
+                  <input name="name" autoComplete="username" required />
+                </label>
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+                <button className="signin-action" disabled={busy}>
+                  Sign in <ArrowRight />
+                </button>
+              </form>
+            )}
+            <button
+              type="button"
+              className={demoOnly ? "explore signin-action" : "explore"}
+              disabled={busy}
+              onClick={explore}
+            >
+              Explore demo <ArrowRight />
+            </button>
+            <small>Simulated hardware · Demo expires in 2 hours</small>
           </div>
-        </section>
-        <form onSubmit={submit((d) => act("login", d, "Overview"))}>
-          {import.meta.env.VITE_DEMO_ONLY === "true" ? (
-            <>
-              <h1>Try BenchOS</h1>
-              <p>
-                Investigate a simulated drive failure, retest the repair and
-                generate a report. Use fictional data only.
-              </p>
-            </>
-          ) : (
-            <>
-              <h1>Sign in</h1>
-              <p>Use your technician account.</p>
-              <label>
-                Username
-                <input name="name" autoComplete="username" required />
-              </label>
-              <label>
-                Password
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
-              <button className="primary" disabled={busy}>
-                Sign in <ArrowRight />
-              </button>
-              <hr />
-            </>
-          )}
           <button
             type="button"
+            className="repair-ticket"
             disabled={busy}
-            onClick={() => act("demo", {}, "Overview")}
+            onClick={explore}
+            aria-label="Open Studio PC demo repair ticket"
+            aria-describedby="ticket-details"
           >
-            <FlaskConical />
-            Explore demo
+            <span className="ticket-top">
+              Repair ticket <span>Demo</span>
+            </span>
+            <span className="ticket-device">Studio PC</span>
+            <span id="ticket-details">
+              Intermittent storage errors
+              <span className="ticket-line">
+                Original drive <b>512 GB NVMe</b>
+              </span>
+              <span className="ticket-line">
+                Media errors <b className="ticket-count">14</b>
+              </span>
+              <span className="ticket-line">
+                Status <b>In repair</b>
+              </span>
+            </span>
+            <span className="ticket-code" aria-hidden="true" />
           </button>
-          <small>
-            Isolated workspace with simulated hardware. Expires after two hours.
-          </small>
-          {alert}
-        </form>
+        </div>
+        {alert}
       </main>
     );
+  }
   const { devices, repairs, parts, jobs, role } = state;
   const demo = role === "DEMO";
   const device = (key: string) => devices.find((d) => d.id === key);
